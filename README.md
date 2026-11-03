@@ -12,6 +12,7 @@ Breeze 插件示例工程，包含所有 API 类型的占位实现。新插件�
 - `getInfo` — 插件信息
 - `searchComic` — 搜索漫画
 - `getComicDetail` — 漫画详情
+- `getPreview` — 详情页漫画预览
 - `getReadSnapshot` — 阅读快照
 - `getChapter` — 章节内容
 - `fetchImageBytes` — 下载图片

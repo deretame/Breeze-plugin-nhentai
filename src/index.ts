@@ -27,6 +27,9 @@ import type {
   PluginCloudFavoritePagesBundleContract,
   PluginHomePagesBundleContract,
   PluginHomeTab,
+  PreviewContentContract,
+  PreviewItem,
+  PreviewPayload,
   ReadSnapshotContract,
   ReadSnapshotPayload,
   RecommendItem,
@@ -62,6 +65,7 @@ const API_BASE = "https://nhentai.net/api/v2";
 const DEFAULT_IMAGE_BASE = "https://i3.nhentai.net";
 const DEFAULT_THUMB_BASE = "https://t3.nhentai.net";
 const MAIN_CHAPTER_ID = "main";
+const PREVIEW_PAGE_SIZE = 20;
 const API_KEY_CONFIG_KEY = "apiKey";
 const CDN_BASES_CONFIG_KEY = "cdnBases";
 
@@ -815,6 +819,27 @@ function buildPages(gallery: NhentaiGallery): ChapterPage[] {
   });
 }
 
+function buildPreviewItem(comicId: string, page: NhentaiPage, index: number): PreviewItem {
+  const pageNo = toNumber(page.number, index + 1);
+  const path = toText(page.path);
+  const thumbnail = toText(page.thumbnail);
+  const name = path.split("/").pop() || thumbnail.split("/").pop() || `${pageNo}.jpg`;
+  return {
+    id: String(pageNo),
+    name,
+    path: path || thumbnail || `galleries/${comicId}/${pageNo}.jpg`,
+    url: absolutize(cdnBases.thumb, thumbnail || path),
+    extern: {
+      comicId,
+      pageNumber: pageNo,
+      thumbnail: absolutize(cdnBases.thumb, thumbnail),
+      imageUrl: absolutize(cdnBases.image, path),
+      width: page.width ?? null,
+      height: page.height ?? null,
+    },
+  };
+}
+
 function buildChapterWithPages(gallery: NhentaiGallery): ChapterWithPages {
   return {
     ...buildChapterSummary(gallery),
@@ -842,7 +867,7 @@ function buildNormalDetail(
     uploaded ? createActionItem(uploaded) : null,
   ].filter(Boolean) as ActionItem[];
 
-  return {
+  const normal: ComicDetailNormal = {
     comicInfo: {
       id,
       title,
@@ -879,6 +904,12 @@ function buildNormalDetail(
     allowDownloadReason: "请先在设置中输入api key",
     extern: {},
   };
+
+  if (asArray<NhentaiPage>(gallery.pages).length > 0) {
+    normal.preview = { enabled: true };
+  }
+
+  return normal;
 }
 
 function currentSort(extern: unknown): string {
@@ -996,6 +1027,43 @@ async function getComicDetail(payload: ComicDetailPayload = {}): Promise<ComicDe
     data: {
       normal: buildNormalDetail(gallery, apiKey, totalComments),
       raw: gallery,
+    },
+  };
+}
+
+async function getPreview(payload: PreviewPayload = {}): Promise<PreviewContentContract> {
+  const comicId = toText(payload.comicId);
+  if (!comicId) throw new Error("comicId 不能为空");
+
+  const gallery = await fetchGallery(comicId);
+  const pages = asArray<NhentaiPage>(gallery.pages);
+  const total = pages.length;
+  const pageCount = Math.max(1, Math.ceil(total / PREVIEW_PAGE_SIZE));
+  const page = Math.min(Math.max(1, toNumber(payload.page, 1)), pageCount);
+  const start = (page - 1) * PREVIEW_PAGE_SIZE;
+  const items = pages
+    .slice(start, start + PREVIEW_PAGE_SIZE)
+    .map((item, offset) => buildPreviewItem(comicId, item, start + offset));
+
+  return {
+    source: PLUGIN_ID,
+    comicId,
+    extern: payload.extern ?? null,
+    scheme: {
+      version: "1.0.0",
+      type: "previewContent",
+      source: PLUGIN_ID,
+    },
+    data: {
+      preview: {
+        items,
+        paging: {
+          page,
+          pages: pageCount,
+          total,
+          hasReachedMax: page >= pageCount || items.length === 0,
+        },
+      },
     },
   };
 }
@@ -1783,6 +1851,7 @@ export default {
   submitApiKeyLogin,
   searchComic,
   getComicDetail,
+  getPreview,
   getReadSnapshot,
   getChapter,
   fetchImageBytes,
