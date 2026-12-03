@@ -6,7 +6,7 @@ export function buildPluginInfo(): InfoContract {
     name: "nhentai",
     uuid: PLUGIN_ID,
     iconUrl:
-      "https://raw.githubusercontent.com/deretame/Breeze-plugin-nhentai/main/assets/Nhentai_idAD-FU-t__1.svg",
+      "https://raw.githubusercontent.com/deretame/Breeze-plugin-nhentai/main/assets/icon.png",
     describe: "nhentai 漫画源插件",
     version: "0.1.2",
     updateUrl: "https://api.github.com/repos/deretame/Breeze-plugin-nhentai/releases/latest",
